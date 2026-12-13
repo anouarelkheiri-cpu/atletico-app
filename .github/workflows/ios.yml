@@ -40,7 +40,7 @@ jobs:
           <div><h2>أتليتكو أكادير</h2><p>تحقق من الاتصال بالإنترنت ثم أعد فتح التطبيق.</p></div></body></html>
           HTML
           npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7
-          npx cap add ios --packagemanager SPM || npx cap add ios
+          npx cap add ios
           npx cap sync ios
 
       - name: Name, icon, splash, permissions
