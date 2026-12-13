@@ -1,0 +1,82 @@
+# Atlético Agadir — builds the iPhone app (.ipa) on a Mac of GitHub.
+# The app opens https://atleticoagadir.team (the same site, always the latest version).
+# The .ipa is not signed: install it with Sideloadly (Windows) and your Apple account.
+# Run: Actions → «Build iPhone app» → Run workflow. Download: the run's «Artifacts» → AtleticoAgadir-ipa.
+name: Build iPhone app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Capacitor project
+        run: |
+          mkdir app && cd app
+          cat > package.json <<'JSON'
+          { "name": "atletico-agadir-ios", "private": true, "version": "1.0.0" }
+          JSON
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "team.atleticoagadir.app",
+            "appName": "Atlético",
+            "webDir": "www",
+            "server": { "url": "https://atleticoagadir.team/index.html", "allowNavigation": ["atleticoagadir.team", "www.atleticoagadir.team"] },
+            "ios": { "contentInset": "never", "limitsNavigationsToAppBoundDomains": true, "backgroundColor": "#EDF5FF" }
+          }
+          JSON
+          mkdir www
+          cat > www/index.html <<'HTML'
+          <!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+          <body style="margin:0;display:grid;place-items:center;height:100vh;font-family:-apple-system,sans-serif;background:#EDF5FF;color:#14223b;text-align:center">
+          <div><h2>أتليتكو أكادير</h2><p>تحقق من الاتصال بالإنترنت ثم أعد فتح التطبيق.</p></div></body></html>
+          HTML
+          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7
+          npx cap add ios --packagemanager SPM || npx cap add ios
+          npx cap sync ios
+
+      - name: Name, icon, splash, permissions
+        working-directory: app/ios/App
+        run: |
+          PL=App/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Atlético" $PL || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Atlético" $PL
+          /usr/libexec/PlistBuddy -c "Add :WKAppBoundDomains array" $PL || true
+          /usr/libexec/PlistBuddy -c "Add :WKAppBoundDomains:0 string atleticoagadir.team" $PL || true
+          /usr/libexec/PlistBuddy -c "Add :WKAppBoundDomains:1 string www.atleticoagadir.team" $PL || true
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string لأخذ صورة اللاعب أو المدرب" $PL || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string لاختيار صورة اللاعب أو المدرب" $PL || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string لحفظ الوصولات والتقارير" $PL || true
+          /usr/libexec/PlistBuddy -c "Add :UIRequiresFullScreen bool true" $PL || true
+          curl -fsSL https://atleticoagadir.team/assets/icons/icon-1024.png -o /tmp/icon.png || \
+            (curl -fsSL https://atleticoagadir.team/assets/icons/icon-maskable-512.png -o /tmp/icon512.png && sips -z 1024 1024 /tmp/icon512.png --out /tmp/icon.png)
+          ICON=$(ls App/Assets.xcassets/AppIcon.appiconset/*.png | head -1)
+          if [ -f /tmp/icon.png ] && [ -n "$ICON" ]; then cp /tmp/icon.png "$ICON"; fi
+          if curl -fsSL https://atleticoagadir.team/assets/splash/app-splash-2732.png -o /tmp/splash.png; then
+            for f in App/Assets.xcassets/Splash.imageset/*.png; do cp /tmp/splash.png "$f"; done
+          fi
+          echo "Info.plist:"; /usr/libexec/PlistBuddy -c "Print" $PL | head -60
+
+      - name: Build (not signed)
+        working-directory: app/ios/App
+        run: |
+          if [ -d App.xcworkspace ] && [ -f Podfile ]; then (pod install || true); SRC="-workspace App.xcworkspace"; else SRC="-project App.xcodeproj"; fi
+          xcodebuild $SRC -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" | tail -40
+          mkdir -p "$RUNNER_TEMP/out/Payload"
+          cp -R "$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app" "$RUNNER_TEMP/out/Payload/"
+          cd "$RUNNER_TEMP/out" && zip -qry AtleticoAgadir.ipa Payload && ls -la AtleticoAgadir.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AtleticoAgadir-ipa
+          path: ${{ runner.temp }}/out/AtleticoAgadir.ipa
+          retention-days: 30
