@@ -2,6 +2,7 @@
 # The app opens https://atleticoagadir.team (the same site, always the latest version).
 # The .ipa is not signed: install it with Sideloadly (Windows) and your Apple account.
 # Run: Actions → «Build iPhone app» → Run workflow. Download: the run's «Artifacts» → AtleticoAgadir-ipa.
+# V108: with the Local Notifications plugin (reminders of tomorrow's sessions and of the Qur'an, scheduled on the phone).
 name: Build iPhone app
 
 on:
@@ -39,7 +40,7 @@ jobs:
           <body style="margin:0;display:grid;place-items:center;height:100vh;font-family:-apple-system,sans-serif;background:#EDF5FF;color:#14223b;text-align:center">
           <div><h2>أتليتكو أكادير</h2><p>تحقق من الاتصال بالإنترنت ثم أعد فتح التطبيق.</p></div></body></html>
           HTML
-          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7
+          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7 @capacitor/local-notifications@7
           npx cap add ios
           npx cap sync ios
 
